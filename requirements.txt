@@ -1,0 +1,7 @@
+torch>=2.0
+numpy>=1.24
+pandas>=2.0
+scikit-learn>=1.3
+# Feature extraction (optional, third-party encoders — see README):
+#   timm==1.0.27        # UNI ViT-L/16 morphology encoder
+#   openslide-python    # WSI tiling
