@@ -32,7 +32,7 @@ PathSeek-MAS decomposes the problem into four coordinated agents (`pathseek_mas/
 | Agent | Role | Module |
 |---|---|---|
 | 🧬 **Morphology Agent** | Tiles the WSI and encodes each patch with a UNI (ViT-L/16) foundation model, then aggregates a slide-level histomorphology representation via gated AB-MIL. | `morphology_agent.py` |
-| 🔬 **Virtual Protein Agent** | Reconstructs **virtual mIF** from H&E with the GigaTIME generator and converts it into per-patch features over **21 interpretable TME markers** (immune / checkpoint / stromal / tumor / vascular / nuclear / apoptosis), aggregated via gated AB-MIL. | `virtual_protein_agent.py` |
+| 🔬 **Virtual Protein Agent** | Reconstructs **virtual mIF** from H&E with the GigaTIME generator and converts it into per-patch features over **21 interpretable TME markers** (the model input is the full 23-channel GigaTIME vector; the two non-marker channels TRITC and Cy5 are kept as inputs but excluded from interpretation) (immune / checkpoint / stromal / tumor / vascular / nuclear / apoptosis), aggregated via gated AB-MIL. | `virtual_protein_agent.py` |
 | 🔗 **Fusion Agent** | Adaptively integrates the two modalities through **attention-based MIL, cross-modal gating, and explicit interaction modelling** (`diff`, Hadamard product), trained with **modality dropout** for graceful degradation. | `fusion_agent.py` |
 | 🔎 **Explainability Agent** | Produces three views of the decision: **spatial attention** maps (per branch), **protein-marker contribution** (gradient saliency, resistant vs. sensitive), and **virtual mIF activation** maps. | `explainability_agent.py` |
 

@@ -8,6 +8,7 @@ import torch.nn as nn
 from sklearn.metrics import roc_auc_score
 from pathseek_mas import PathSeekMAS
 from pathseek_mas.constants import GIGATIME_CHANNELS
+from pathseek_mas.config import DEFAULT_CONFIG
 from pathseek_mas.agents.virtual_protein_agent import preprocess_virtual_protein
 
 def load_protein_bag(features: Path, cohort: str, sid: str, device) -> torch.Tensor:
@@ -23,7 +24,7 @@ def load_morphology_bag(features: Path, cohort: str, sid: str, device) -> torch.
     x = (d['features'] if isinstance(d, dict) else d).float()
     return x.to(device)
 
-def train_agent(agent, loader, train_ids, val_ids, labels, device, epochs=80, lr=0.0002, wd=0.0001, patience=20, tag='agent'):
+def train_agent(agent, loader, train_ids, val_ids, labels, device, epochs=100, lr=0.0005, wd=0.001, patience=30, tag='agent'):
     pos = sum((labels[s] == 1 for s in train_ids))
     pos_weight = torch.tensor([(len(train_ids) - pos) / max(pos, 1)], device=device)
     opt = torch.optim.AdamW(agent.parameters(), lr=lr, weight_decay=wd)
@@ -74,7 +75,7 @@ def assemble_fusion_features(model: PathSeekMAS, ids, prot_loader, morph_loader,
             Y.append(float(labels[sid]))
     return (Z, Y)
 
-def train_fusion(model: PathSeekMAS, train_ids, val_ids, prot_loader, morph_loader, labels, device, epochs=120, lr=0.0003, wd=0.001, patience=30):
+def train_fusion(model: PathSeekMAS, train_ids, val_ids, prot_loader, morph_loader, labels, device, epochs=150, lr=0.001, wd=0.001, patience=30):
     for p in model.virtual_protein_agent.parameters():
         p.requires_grad_(False)
     for p in model.morphology_agent.parameters():
@@ -128,11 +129,12 @@ def main() -> None:
     morph = lambda s, d: load_morphology_bag(args.features, args.cohort, s, d)
     model = PathSeekMAS().to(args.device)
     print('Phase 1/3 — Virtual Protein Agent')
-    train_agent(model.virtual_protein_agent, prot, train_ids, val_ids, labels, args.device, tag='protein')
+    sm, fu = DEFAULT_CONFIG.train.single_modality, DEFAULT_CONFIG.train.fusion
+    train_agent(model.virtual_protein_agent, prot, train_ids, val_ids, labels, args.device, epochs=sm.epochs, lr=sm.lr, wd=sm.weight_decay, patience=sm.patience, tag='protein')
     print('Phase 2/3 — Morphology Agent')
-    train_agent(model.morphology_agent, morph, train_ids, val_ids, labels, args.device, tag='morphology')
+    train_agent(model.morphology_agent, morph, train_ids, val_ids, labels, args.device, epochs=sm.epochs, lr=sm.lr, wd=sm.weight_decay, patience=sm.patience, tag='morphology')
     print('Phase 3/3 — Fusion Agent (cross-modal gating + modality dropout)')
-    train_fusion(model, train_ids, val_ids, prot, morph, labels, args.device)
+    train_fusion(model, train_ids, val_ids, prot, morph, labels, args.device, epochs=fu.epochs, lr=fu.lr, wd=fu.weight_decay, patience=fu.patience)
     torch.save({'gt_stream': model.virtual_protein_agent.state_dict(), 'uni_stream': model.morphology_agent.state_dict(), 'head': model.fusion_agent.fusion.state_dict()}, args.out)
     print(f'Saved -> {args.out}')
 if __name__ == '__main__':
