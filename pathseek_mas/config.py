@@ -49,8 +49,7 @@ class PhaseSchedule:
 
 @dataclass(frozen=True)
 class TrainConfig:
-    # Matches the manuscript (Methods, Implementation Details): AdamW + cosine annealing,
-    # stream LR 5e-4, head LR 1e-3, weight decay 1e-3, up to 100 (streams) / 150 (head) epochs.
+
     single_modality: PhaseSchedule = PhaseSchedule(100, 0.0005, 0.001, 30)
     fusion: PhaseSchedule = PhaseSchedule(150, 0.001, 0.001, 30)
     grad_clip: float = 1.0

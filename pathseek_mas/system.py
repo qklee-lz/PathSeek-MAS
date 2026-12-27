@@ -33,14 +33,15 @@ class PathSeekMAS(torch.nn.Module):
         p_u = torch.sigmoid(self.morphology_agent(bag.morphology)).reshape(1)
         return self.fusion_agent(z_g, z_u, p_g, p_u)
 
-    @torch.no_grad()
     def predict(self, bag: SlideBag, explain: bool=False, threshold: float=0.5) -> Prediction:
-        score = torch.sigmoid(self.forward(bag)).item()
+        with torch.no_grad():
+            score = torch.sigmoid(self.forward(bag)).item()
         label = 'Sensitive' if score >= threshold else 'Resistant'
         exp = None
         if explain:
-            agent = ExplainabilityAgent(self.morphology_agent, self.virtual_protein_agent, self.fusion_agent)
-            exp = agent.explain(bag.protein, bag.morphology)
+            with torch.enable_grad():
+                agent = ExplainabilityAgent(self.morphology_agent, self.virtual_protein_agent, self.fusion_agent)
+                exp = agent.explain(bag.protein, bag.morphology)
         return Prediction(score=score, label=label, explanation=exp)
 
     @staticmethod
@@ -57,9 +58,10 @@ class PathSeekMAS(torch.nn.Module):
 
     def load_release_checkpoint(self, path: str, map_location: str='cpu') -> 'PathSeekMAS':
         ck = torch.load(path, map_location=map_location)
-        gt = self._remap(ck['gt_stream'], (('feat.', 'encoder.'), ('V.', 'pool.V.'), ('U.', 'pool.U.'), ('w.', 'pool.w.')))
-        uni = self._remap(ck['uni_stream'], (('V.', 'pool.V.'), ('U.', 'pool.U.'), ('w.', 'pool.w.')))
+        gt = self._remap(ck['gt_stream'], (('stream.', ''), ('feat.', 'encoder.'), ('V.', 'pool.V.'), ('U.', 'pool.U.'), ('w.', 'pool.w.')))
+        uni = self._remap(ck['uni_stream'], (('stream.', ''), ('V.', 'pool.V.'), ('U.', 'pool.U.'), ('w.', 'pool.w.')))
+        head = self._remap(ck['head'], (('fusion.', ''),))
         self.virtual_protein_agent.stream.load_state_dict(gt, strict=False)
         self.morphology_agent.stream.load_state_dict(uni, strict=False)
-        self.fusion_agent.fusion.load_state_dict(ck['head'], strict=False)
+        self.fusion_agent.fusion.load_state_dict(head, strict=False)
         return self.eval()
